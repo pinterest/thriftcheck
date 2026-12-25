@@ -29,7 +29,7 @@ func CheckMapKeyType(allowedTypes, disallowedTypes []thriftcheck.ThriftType) thr
 	})
 }
 
-// CheckMapKeyType returns a thriftcheck.Check that checks if a `map<>` value
+// CheckMapValueType returns a thriftcheck.Check that checks if a `map<>` value
 // type is allowed.
 func CheckMapValueType(allowedTypes, disallowedTypes []thriftcheck.ThriftType) thriftcheck.Check {
 	return thriftcheck.NewCheck("map.value.type", func(c *thriftcheck.C, mt ast.MapType) {

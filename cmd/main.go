@@ -61,7 +61,7 @@ type Config struct {
 	Includes []string `fig:"includes"`
 	Checks   struct {
 		Enabled  []string `fig:"enabled"`
-		Disabled []string `fix:"disabled"`
+		Disabled []string `fig:"disabled"`
 
 		Enum struct {
 			Size struct {
@@ -105,7 +105,7 @@ type Config struct {
 	}
 }
 
-// Strings accumlates strings for a repeated command line flag.
+// Strings accumulates strings for a repeated command line flag.
 type Strings []string
 
 func (i *Strings) String() string {
