@@ -41,7 +41,6 @@ Options:
 package main
 
 import (
-	"errors"
 	"flag"
 	"fmt"
 	"log"
@@ -145,25 +144,14 @@ func init() {
 		"v", "verbose")
 }
 
-func isFlagSet(name string) bool {
-	set := false
-	flag.Visit(func(f *flag.Flag) {
-		if f.Name == name {
-			set = true
-		}
-	})
-	return set
-}
-
 func loadConfig(cfg *Config) error {
-	if err := fig.Load(cfg, fig.UseStrict(), fig.File(*configFile)); err != nil {
-		// Ignore FileNotFound when we're using the default configuration file.
-		if errors.Is(err, fig.ErrFileNotFound) && !isFlagSet("c") {
-			return nil
-		}
-		return err
+	options := []fig.Option{fig.UseStrict(), fig.File(*configFile)}
+	if *configFile == flag.Lookup("c").DefValue {
+		// The default configuration file is optional, but default values still
+		// need to be applied when it doesn't exist.
+		options = append(options, fig.AllowNoFile())
 	}
-	return nil
+	return fig.Load(cfg, options...)
 }
 
 func lint(l *thriftcheck.Linter, paths []string) (thriftcheck.Messages, error) {
