@@ -45,7 +45,7 @@ func NewCheck(name string, fn any) Check {
 		panic("check function must be a Func; got " + f.String())
 	}
 	if f.NumIn() < 2 {
-		panic("check function receive at least two arguments")
+		panic("check function must receive at least two arguments")
 	}
 	if f.In(0) != reflect.TypeFor[*C]() {
 		panic("check function must receive C as its first argument")
@@ -64,7 +64,7 @@ func NewCheck(name string, fn any) Check {
 //
 // The first argument is always a *C instance.
 //
-// The nodes are ordered from the current node through it ancestors.
+// The nodes are ordered from the current node through its ancestors.
 //
 //	hierarchy = {*ast.EnumItem, *ast.Enum, *ast.Program}
 //
@@ -110,7 +110,7 @@ func (c *Check) Call(ctx *C, nodes ...ast.Node) bool {
 		}
 	}
 
-	// Ensire the arguments match.
+	// Ensure the arguments match.
 	if len(args) != f.NumIn() {
 		return false
 	}

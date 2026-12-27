@@ -124,7 +124,7 @@ func ResolveConstant(ref ast.ConstantReference, program *ast.Program, parser *Fi
 // ResolveType calls Resolve and goes one step further by attempting to
 // resolve the target node's own type. This is useful when the reference
 // points to an [ast.Typedef] or [ast.Constant], for example, and the caller
-// is primarily intererested in the target's ast.Type.
+// is primarily interested in the target's ast.Type.
 func ResolveType(ref ast.TypeReference, program *ast.Program, parser *FileParser) (ast.Node, error) {
 	n, err := Resolve(ref.Name, program, parser)
 	if err != nil {
