@@ -15,6 +15,8 @@
 package thriftcheck
 
 import (
+	"os"
+	"path/filepath"
 	"reflect"
 	"testing"
 
@@ -84,6 +86,57 @@ func TestResolveConstant(t *testing.T) {
 		}
 		if got := reflect.TypeOf(n); tt.want != nil && got != tt.want {
 			t.Errorf("expected %v but got %v", tt.want, got)
+		}
+	}
+}
+
+func TestResolveType(t *testing.T) {
+	dir := t.TempDir()
+	shared := `
+enum Color { RED = 1 }
+typedef Color Colour
+typedef string UserId
+typedef UserId MemberId
+`
+	if err := os.WriteFile(filepath.Join(dir, "shared.thrift"), []byte(shared), 0644); err != nil {
+		t.Fatal(err)
+	}
+
+	prog := &ast.Program{
+		Headers: []ast.Header{&ast.Include{Path: "shared.thrift"}},
+		Definitions: []ast.Definition{
+			&ast.Struct{Name: "Color", Type: ast.StructType},
+			&ast.Typedef{Name: "Alias", Type: ast.TypeReference{Name: "Color"}},
+			&ast.Typedef{Name: "AliasOfAlias", Type: ast.TypeReference{Name: "Alias"}},
+			&ast.Typedef{Name: "SharedAlias", Type: ast.TypeReference{Name: "shared.MemberId"}},
+			&ast.Typedef{Name: "Loop1", Type: ast.TypeReference{Name: "Loop2"}},
+			&ast.Typedef{Name: "Loop2", Type: ast.TypeReference{Name: "Loop1"}},
+			&ast.Typedef{Name: "Dangling", Type: ast.TypeReference{Name: "Unknown"}},
+		},
+	}
+
+	tests := []struct {
+		name string
+		want reflect.Type
+	}{
+		{"Color", reflect.TypeFor[*ast.Struct]()},
+		{"Alias", reflect.TypeFor[*ast.Struct]()},
+		{"AliasOfAlias", reflect.TypeFor[*ast.Struct]()},
+		{"SharedAlias", reflect.TypeFor[ast.BaseType]()},
+		{"shared.MemberId", reflect.TypeFor[ast.BaseType]()},
+		// "Color" is an enum in shared.thrift but a struct in this program.
+		{"shared.Colour", reflect.TypeFor[*ast.Enum]()},
+		{"Loop1", nil},
+		{"Dangling", nil},
+	}
+
+	for _, tt := range tests {
+		n, err := ResolveType(ast.TypeReference{Name: tt.name}, prog, NewFileParser([]string{dir}))
+		if (err != nil) != (tt.want == nil) {
+			t.Errorf("%s: unexpected error: %v", tt.name, err)
+		}
+		if got := reflect.TypeOf(n); got != tt.want {
+			t.Errorf("%s: expected %v but got %v", tt.name, tt.want, got)
 		}
 	}
 }

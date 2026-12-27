@@ -54,8 +54,12 @@ func Doc(node ast.Node) string {
 // an included file using dot notation. Included files must exist next to the
 // including file or in one of the parser's search directories.
 func Resolve(name string, program *ast.Program, parser *FileParser) (ast.Node, error) {
-	defs := program.Definitions
+	n, _, err := resolve(name, program, parser)
+	return n, err
+}
 
+// resolve is like Resolve but also returns the program that defines the node.
+func resolve(name string, program *ast.Program, parser *FileParser) (ast.Node, *ast.Program, error) {
 	if strings.Contains(name, ".") {
 		parts := strings.SplitN(name, ".", 2)
 		fname := parts[0] + ".thrift"
@@ -70,25 +74,25 @@ func Resolve(name string, program *ast.Program, parser *FileParser) (ast.Node, e
 			}
 		}
 		if ipath == "" {
-			return nil, fmt.Errorf("missing \"include\" for type reference %q", name)
+			return nil, nil, fmt.Errorf("missing \"include\" for type reference %q", name)
 		}
 
-		program, _, err := parser.parseInclude(ipath, program)
+		var err error
+		program, _, err = parser.parseInclude(ipath, program)
 		if err != nil {
-			return nil, err
+			return nil, nil, err
 		}
 
-		defs = program.Definitions
 		name = parts[1]
 	}
 
-	for _, def := range defs {
+	for _, def := range program.Definitions {
 		if def.Info().Name == name {
-			return def, nil
+			return def, program, nil
 		}
 	}
 
-	return nil, fmt.Errorf("%q could not be resolved", name)
+	return nil, nil, fmt.Errorf("%q could not be resolved", name)
 }
 
 // ResolveConstant resolves an [ast.ConstantReference] to its target node.
@@ -121,24 +125,39 @@ func ResolveConstant(ref ast.ConstantReference, program *ast.Program, parser *Fi
 	return n, nil
 }
 
-// ResolveType calls Resolve and goes one step further by attempting to
-// resolve the target node's own type. This is useful when the reference
-// points to an [ast.Typedef] or [ast.Constant], for example, and the caller
-// is primarily interested in the target's ast.Type.
+// ResolveType calls Resolve and goes further by attempting to resolve the
+// target node's own type. This is useful when the reference points to an
+// [ast.Typedef] or [ast.Constant], for example, and the caller is primarily
+// interested in the target's ast.Type. Chains of typedefs are followed to the
+// underlying type.
 func ResolveType(ref ast.TypeReference, program *ast.Program, parser *FileParser) (ast.Node, error) {
-	n, err := Resolve(ref.Name, program, parser)
-	if err != nil {
-		return nil, err
-	}
+	seen := make(map[ast.Node]bool)
+	for {
+		n, defProgram, err := resolve(ref.Name, program, parser)
+		if err != nil {
+			return nil, err
+		}
+		if seen[n] {
+			return nil, fmt.Errorf("%q is defined in terms of itself", ref.Name)
+		}
+		seen[n] = true
 
-	switch t := n.(type) {
-	case *ast.Constant:
-		return t.Type, nil
+		var target ast.Type
+		switch t := n.(type) {
+		case *ast.Constant:
+			target = t.Type
+		case *ast.Typedef:
+			target = t.Type
+		default:
+			return n, nil
+		}
 
-	case *ast.Typedef:
-		return t.Type, nil
+		next, ok := target.(ast.TypeReference)
+		if !ok {
+			return target, nil
+		}
 
-	default:
-		return n, nil
+		// The next name is relative to the file that contains the definition.
+		ref, program = next, defProgram
 	}
 }
