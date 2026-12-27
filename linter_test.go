@@ -17,6 +17,8 @@ package thriftcheck
 import (
 	"io"
 	"log"
+	"os"
+	"path/filepath"
 	"reflect"
 	"strings"
 	"testing"
@@ -78,6 +80,52 @@ func TestLint(t *testing.T) {
 	}
 	if counts["enumitem"] != 2 {
 		t.Errorf("expected 2 enumitems; got %v", counts)
+	}
+}
+
+func TestLintFilesResolvesIncludes(t *testing.T) {
+	dir := t.TempDir()
+	incDir := t.TempDir()
+	files := map[string]string{
+		filepath.Join(dir, "sub", "deep.thrift"):      `const i32 DEEP = 1`,
+		filepath.Join(dir, "shared.thrift"):           `const i32 LOCAL = 1`,
+		filepath.Join(incDir, "shared.thrift"):        `const i32 OTHER = 1`,
+		filepath.Join(incDir, "common", "inc.thrift"): `const i32 INC = 1`,
+		filepath.Join(dir, "main.thrift"): `
+			include "shared.thrift"
+			include "sub/deep.thrift"
+			include "common/inc.thrift"
+			const i32 A = shared.LOCAL
+			const i32 B = deep.DEEP
+			const i32 C = inc.INC
+			const i32 D = shared.OTHER
+		`,
+	}
+	for path, content := range files {
+		if err := os.MkdirAll(filepath.Dir(path), 0755); err != nil {
+			t.Fatal(err)
+		}
+		if err := os.WriteFile(path, []byte(content), 0644); err != nil {
+			t.Fatal(err)
+		}
+	}
+
+	var unresolved []string
+	linter := NewLinter(Checks{
+		NewCheck("ref", func(c *C, ref ast.ConstantReference) {
+			if c.ResolveConstant(ref) == nil {
+				unresolved = append(unresolved, ref.Name)
+			}
+		}),
+	}, WithIncludes([]string{incDir}))
+
+	if _, err := linter.LintFiles([]string{filepath.Join(dir, "main.thrift")}); err != nil {
+		t.Fatalf("unexpected error: %v", err)
+	}
+
+	// The including file's directory takes precedence over the include paths.
+	if want := []string{"shared.OTHER"}; !reflect.DeepEqual(unresolved, want) {
+		t.Errorf("expected unresolved references %v, got %v", want, unresolved)
 	}
 }
 

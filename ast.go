@@ -51,8 +51,8 @@ func Doc(node ast.Node) string {
 // Resolve resolves a named reference to its target node.
 //
 // The target can either be in the current program's scope or it can refer to
-// an included file using dot notation. Included files must exist in one of the
-// given search directories.
+// an included file using dot notation. Included files must exist next to the
+// including file or in one of the parser's search directories.
 func Resolve(name string, program *ast.Program, parser *FileParser) (ast.Node, error) {
 	defs := program.Definitions
 
@@ -73,7 +73,7 @@ func Resolve(name string, program *ast.Program, parser *FileParser) (ast.Node, e
 			return nil, fmt.Errorf("missing \"include\" for type reference %q", name)
 		}
 
-		program, _, err := parser.ParseFile(ipath)
+		program, _, err := parser.parseInclude(ipath, program)
 		if err != nil {
 			return nil, err
 		}
