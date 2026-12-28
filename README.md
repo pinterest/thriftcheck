@@ -135,10 +135,12 @@ This check warns if a field isn't explicitly declared as "required" or
 This check ensures that each `include`'d file can be located in the set of
 given include paths.
 
-Relative paths are resolved relative to the current working directory. The
-list of `includes` specified in the configuration file is used by default,
-but if any paths are specified on the command line using the `-I` option,
-they will be used instead.
+`include`'d files are searched for in the including file's directory first, and
+then in the include paths. Other checks that follow references into included
+files use the same order. Relative include paths are resolved relative to the
+current working directory. The list of `includes` specified in the configuration
+file is used by default, but if any paths are specified on the command line
+using the `-I` option, they will be used instead.
 
 ```toml
 includes = [
