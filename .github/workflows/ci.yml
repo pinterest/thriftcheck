@@ -54,7 +54,7 @@ jobs:
     runs-on: ubuntu-latest
     strategy:
       matrix:
-        go: ["1.23", "1.24", "1.25", "1.26"]
+        go: ["1.24", "1.25", "1.26", "1.27"]
 
     steps:
       - uses: actions/checkout@v7
@@ -70,5 +70,5 @@ jobs:
       - name: Test
         run: go test -v ./...
       - name: Test (race detector)
-        if: matrix.go == '1.26'
+        if: matrix.go == '1.27'
         run: go test -race ./...

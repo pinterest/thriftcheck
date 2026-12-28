@@ -1,6 +1,6 @@
 module github.com/pinterest/thriftcheck
 
-go 1.23
+go 1.24
 
 require (
 	github.com/danwakefield/fnmatch v0.0.0-20160403171240-cbb64ac3d964
