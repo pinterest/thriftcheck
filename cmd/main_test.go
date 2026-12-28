@@ -25,6 +25,8 @@ import (
 )
 
 func TestLoadConfigMissingFile(t *testing.T) {
+	t.Chdir(t.TempDir())
+
 	original := configFile
 	t.Cleanup(func() { configFile = original })
 
