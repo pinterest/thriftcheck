@@ -83,22 +83,28 @@ func TestLint(t *testing.T) {
 	}
 }
 
-func TestLintFilesResolvesIncludes(t *testing.T) {
+func TestResolvesIncludes(t *testing.T) {
 	dir := t.TempDir()
 	incDir := t.TempDir()
+	cwd := t.TempDir()
+	t.Chdir(cwd)
 	files := map[string]string{
 		filepath.Join(dir, "sub", "deep.thrift"):      `const i32 DEEP = 1`,
 		filepath.Join(dir, "shared.thrift"):           `const i32 LOCAL = 1`,
 		filepath.Join(incDir, "shared.thrift"):        `const i32 OTHER = 1`,
 		filepath.Join(incDir, "common", "inc.thrift"): `const i32 INC = 1`,
+		filepath.Join(incDir, "lib.thrift"):           `const i32 LIB = 1`,
+		filepath.Join(cwd, "lib.thrift"):              `const i32 CWD = 1`,
 		filepath.Join(dir, "main.thrift"): `
 			include "shared.thrift"
 			include "sub/deep.thrift"
 			include "common/inc.thrift"
+			include "lib.thrift"
 			const i32 A = shared.LOCAL
 			const i32 B = deep.DEEP
 			const i32 C = inc.INC
 			const i32 D = shared.OTHER
+			const i32 E = lib.LIB
 		`,
 	}
 	for path, content := range files {
@@ -123,7 +129,8 @@ func TestLintFilesResolvesIncludes(t *testing.T) {
 		t.Fatalf("unexpected error: %v", err)
 	}
 
-	// The including file's directory takes precedence over the include paths.
+	// The including file's directory takes precedence over the include paths,
+	// and the working directory is not searched.
 	if want := []string{"shared.OTHER"}; !reflect.DeepEqual(unresolved, want) {
 		t.Errorf("expected unresolved references %v, got %v", want, unresolved)
 	}
