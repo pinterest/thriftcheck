@@ -18,8 +18,8 @@ the command line:
 usage: thriftcheck [options] [path ...]
   -I, --include value
     	include path (can be specified multiple times)
-  -c, --config string
-    	configuration file path (default ".thriftcheck.toml")
+  -c, --config path
+    	configuration file path (default .thriftcheck.toml)
   --errors-only
     	only report errors (not warnings)
   -h, --help

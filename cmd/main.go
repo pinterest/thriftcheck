@@ -23,8 +23,8 @@ Options:
 
 	-I, --include value
 		include path (can be specified multiple times)
-	-c, --config string
-		configuration file path (default ".thriftcheck.toml")
+	-c, --config path
+		configuration file path (default .thriftcheck.toml)
 	--errors-only
 		only report errors (not warnings)
 	-h, --help
@@ -117,11 +117,28 @@ func (i *Strings) Set(value string) error {
 	return nil
 }
 
+// ConfigFile is a configuration file path that records whether it was given on
+// the command line, because getopt doesn't mark flags as set.
+type ConfigFile struct {
+	path  string
+	given bool
+}
+
+func (c *ConfigFile) String() string {
+	return c.path
+}
+
+// Set changes the path using a flag.Var-compatible interface.
+func (c *ConfigFile) Set(value string) error {
+	*c = ConfigFile{path: value, given: true}
+	return nil
+}
+
 var (
 	version       = "dev"
 	revision      = "dev"
 	includes      Strings
-	configFile    = flag.String("c", ".thriftcheck.toml", "configuration file path")
+	configFile    = ConfigFile{path: ".thriftcheck.toml"}
 	errorsOnly    = flag.Bool("errors-only", false, "only report errors (not warnings)")
 	helpFlag      = flag.Bool("h", false, "show command help")
 	listFlag      = flag.Bool("l", false, "list all available checks with their status and exit")
@@ -132,6 +149,7 @@ var (
 
 func init() {
 	flag.Var(&includes, "I", "include path (can be specified multiple times)")
+	flag.Var(&configFile, "c", "configuration file `path`")
 	flag.Usage = func() {
 		fmt.Fprintf(flag.CommandLine.Output(), "usage: thriftcheck [options] [path ...]\n")
 		getopt.PrintDefaults()
@@ -145,8 +163,8 @@ func init() {
 }
 
 func loadConfig(cfg *Config) error {
-	options := []fig.Option{fig.UseStrict(), fig.File(*configFile)}
-	if *configFile == flag.Lookup("c").DefValue {
+	options := []fig.Option{fig.UseStrict(), fig.File(configFile.path)}
+	if !configFile.given {
 		// The default configuration file is optional, but default values still
 		// need to be applied when it doesn't exist.
 		options = append(options, fig.AllowNoFile())

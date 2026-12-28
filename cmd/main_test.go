@@ -1,4 +1,4 @@
-// Copyright 2025 Pinterest
+// Copyright 2026 Pinterest
 //
 // Licensed under the Apache License, Version 2.0 (the "License");
 // you may not use this file except in compliance with the License.
@@ -25,6 +25,9 @@ import (
 )
 
 func TestLoadConfigMissingFile(t *testing.T) {
+	original := configFile
+	t.Cleanup(func() { configFile = original })
+
 	// Defaults apply when the default configuration file doesn't exist.
 	var cfg Config
 	if err := loadConfig(&cfg); err != nil {
@@ -37,12 +40,19 @@ func TestLoadConfigMissingFile(t *testing.T) {
 		t.Errorf("unexpected default set value types: %s", got)
 	}
 
-	// An explicitly given file must exist.
-	args := []string{"-c", filepath.Join(t.TempDir(), "missing.toml")}
-	if err := getopt.CommandLine.Parse(args); err != nil {
-		t.Fatal(err)
-	}
-	if err := loadConfig(&cfg); !errors.Is(err, fig.ErrFileNotFound) {
-		t.Errorf("expected ErrFileNotFound, got: %v", err)
+	// An explicitly given file must exist, even if it's the default one.
+	for _, args := range [][]string{
+		{"-c", filepath.Join(t.TempDir(), "missing.toml")},
+		{"-c", ".thriftcheck.toml"},
+		{"--config", ".thriftcheck.toml"},
+		{"--config=./.thriftcheck.toml"},
+	} {
+		configFile = original
+		if err := getopt.CommandLine.Parse(args); err != nil {
+			t.Fatal(err)
+		}
+		if err := loadConfig(&cfg); !errors.Is(err, fig.ErrFileNotFound) {
+			t.Errorf("%v: expected ErrFileNotFound, got: %v", args, err)
+		}
 	}
 }
