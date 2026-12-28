@@ -47,6 +47,7 @@ type parsedFile struct {
 type FileParser struct {
 	mu    sync.RWMutex
 	cache map[string]parsedFile
+	paths map[*ast.Program]string
 	dirs  []string
 }
 
@@ -55,6 +56,7 @@ type FileParser struct {
 func NewFileParser(dirs []string) *FileParser {
 	return &FileParser{
 		cache: make(map[string]parsedFile),
+		paths: make(map[*ast.Program]string),
 		dirs:  dirs,
 	}
 }
@@ -78,6 +80,7 @@ func (p *FileParser) Parse(r io.Reader, filename string) (*ast.Program, *idl.Inf
 	if err == nil {
 		p.mu.Lock()
 		p.cache[filename] = parsedFile{prog: prog, info: info}
+		p.paths[prog] = filename
 		p.mu.Unlock()
 	}
 
@@ -103,4 +106,21 @@ func (p *FileParser) ParseFile(filename string) (*ast.Program, *idl.Info, error)
 	}
 
 	return nil, nil, fmt.Errorf("%s not found in %s", filename, p.dirs)
+}
+
+// parseInclude parses a file that is included by the given program. The
+// directory of the including file is searched first.
+func (p *FileParser) parseInclude(filename string, program *ast.Program) (*ast.Program, *idl.Info, error) {
+	p.mu.RLock()
+	parent, ok := p.paths[program]
+	p.mu.RUnlock()
+
+	if ok && !filepath.IsAbs(filename) {
+		path := filepath.Join(filepath.Dir(parent), filename)
+		if info, err := os.Stat(path); err == nil && !info.IsDir() {
+			return p.ParseFile(path)
+		}
+	}
+
+	return p.ParseFile(filename)
 }
