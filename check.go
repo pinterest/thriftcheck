@@ -18,7 +18,7 @@ import (
 	"fmt"
 	"log"
 	"reflect"
-	"sort"
+	"slices"
 	"strings"
 
 	"go.uber.org/thriftrw/ast"
@@ -130,7 +130,7 @@ func (c Checks) SortedNames() []string {
 	for _, check := range c {
 		keys = append(keys, check.Name)
 	}
-	sort.Strings(keys)
+	slices.Sort(keys)
 	return keys
 }
 
