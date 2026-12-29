@@ -102,15 +102,17 @@ typedef UserId MemberId
 		t.Fatal(err)
 	}
 
+	const color, alias, loop1 = "Color", "Alias", "Loop1"
+
 	prog := &ast.Program{
 		Headers: []ast.Header{&ast.Include{Path: "shared.thrift"}},
 		Definitions: []ast.Definition{
-			&ast.Struct{Name: "Color", Type: ast.StructType},
-			&ast.Typedef{Name: "Alias", Type: ast.TypeReference{Name: "Color"}},
-			&ast.Typedef{Name: "AliasOfAlias", Type: ast.TypeReference{Name: "Alias"}},
+			&ast.Struct{Name: color, Type: ast.StructType},
+			&ast.Typedef{Name: alias, Type: ast.TypeReference{Name: color}},
+			&ast.Typedef{Name: "AliasOfAlias", Type: ast.TypeReference{Name: alias}},
 			&ast.Typedef{Name: "SharedAlias", Type: ast.TypeReference{Name: "shared.MemberId"}},
-			&ast.Typedef{Name: "Loop1", Type: ast.TypeReference{Name: "Loop2"}},
-			&ast.Typedef{Name: "Loop2", Type: ast.TypeReference{Name: "Loop1"}},
+			&ast.Typedef{Name: loop1, Type: ast.TypeReference{Name: "Loop2"}},
+			&ast.Typedef{Name: "Loop2", Type: ast.TypeReference{Name: loop1}},
 			&ast.Typedef{Name: "Dangling", Type: ast.TypeReference{Name: "Unknown"}},
 		},
 	}
@@ -119,14 +121,14 @@ typedef UserId MemberId
 		name string
 		want reflect.Type
 	}{
-		{"Color", reflect.TypeFor[*ast.Struct]()},
-		{"Alias", reflect.TypeFor[*ast.Struct]()},
+		{color, reflect.TypeFor[*ast.Struct]()},
+		{alias, reflect.TypeFor[*ast.Struct]()},
 		{"AliasOfAlias", reflect.TypeFor[*ast.Struct]()},
 		{"SharedAlias", reflect.TypeFor[ast.BaseType]()},
 		{"shared.MemberId", reflect.TypeFor[ast.BaseType]()},
 		// "Color" is an enum in shared.thrift but a struct in this program.
 		{"shared.Colour", reflect.TypeFor[*ast.Enum]()},
-		{"Loop1", nil},
+		{loop1, nil},
 		{"Dangling", nil},
 	}
 
