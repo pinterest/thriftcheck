@@ -1,0 +1,32 @@
+name: GoReleaser
+
+on:
+  push:
+    branches: [main]
+    paths:
+      - '.goreleaser.yml'
+      - '.github/workflows/goreleaser.yml'
+  pull_request:
+    branches: [main]
+    paths:
+      - '.goreleaser.yml'
+      - '.github/workflows/goreleaser.yml'
+
+permissions:
+  contents: read
+
+jobs:
+  check:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-go@d8cbb8045d7f43706b9177cceb36c1f91a6644d5 # v7.1.0
+        with:
+          go-version: 'stable'
+          cache: false
+      - name: 'Check .goreleaser.yml'
+        uses: goreleaser/goreleaser-action@a4f02ab5355a589de60d917a659ce617ed19b3de # v7.3.0
+        with:
+          args: check
