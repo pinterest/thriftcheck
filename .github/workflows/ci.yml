@@ -79,7 +79,7 @@ jobs:
       - name: Dependencies
         run: |
           go mod download
-          go mod tidy -v
+          go mod tidy -diff
       - name: Build
         run: go build -v ./...
       - name: Test
