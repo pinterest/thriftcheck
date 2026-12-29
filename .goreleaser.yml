@@ -38,3 +38,8 @@ release:
 changelog:
   use: github
   sort: asc
+  filters:
+    exclude:
+      # GitHub Actions updates; Go modules have a domain in their name.
+      - '^Bump [^ .]+/.+ from .+ to '
+      - '^(ci|dependabot): '
