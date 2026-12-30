@@ -21,6 +21,7 @@ import (
 	"testing"
 
 	"github.com/kkyr/fig"
+	"github.com/pinterest/thriftcheck"
 	"rsc.io/getopt"
 )
 
@@ -55,6 +56,19 @@ func TestLoadConfigMissingFile(t *testing.T) {
 		}
 		if err := loadConfig(&cfg); !errors.Is(err, fig.ErrFileNotFound) {
 			t.Errorf("%v: expected ErrFileNotFound, got: %v", args, err)
+		}
+	}
+}
+
+func TestCheckNames(t *testing.T) {
+	checks := thriftcheck.Checks{{Name: "enum.size"}, {Name: "field.id.zero"}}
+
+	if err := checkNames(checks, []string{"enum", "field.id", "field.id.zero"}); err != nil {
+		t.Errorf("unexpected error: %v", err)
+	}
+	for _, name := range []string{"enums", "field.i", "enum.size.max", ""} {
+		if err := checkNames(checks, []string{name}); err == nil {
+			t.Errorf("%q: expected an error", name)
 		}
 	}
 }
