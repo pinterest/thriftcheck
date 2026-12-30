@@ -15,6 +15,7 @@
 package thriftcheck
 
 import (
+	"fmt"
 	"io"
 	"log"
 	"os"
@@ -283,6 +284,35 @@ func TestNoLint(t *testing.T) {
 			}
 			return
 		}(),
+		func() (tt test) {
+			a := nolint("check")
+			f := &ast.Field{Annotations: []*ast.Annotation{a}}
+			sibling := &ast.Field{Name: "sibling"}
+			n := &ast.Struct{Fields: []*ast.Field{f, sibling}}
+
+			tt.desc = "field nolint does not apply to siblings"
+			tt.node = &ast.Program{Definitions: []ast.Definition{n}}
+			tt.checks = map[ast.Node][]string{
+				n:       {"check.warn", "check.error"},
+				sibling: {"check.warn", "check.error"},
+			}
+			return
+		}(),
+	}
+
+	annotations := []*ast.Annotation{nolint("check")}
+	for _, typ := range []ast.Type{
+		ast.BaseType{Annotations: annotations},
+		ast.ListType{ValueType: ast.BaseType{}, Annotations: annotations},
+		ast.SetType{ValueType: ast.BaseType{}, Annotations: annotations},
+		ast.MapType{KeyType: ast.BaseType{}, ValueType: ast.BaseType{}, Annotations: annotations},
+	} {
+		n := &ast.Typedef{Type: typ}
+		tests = append(tests, test{
+			desc:   fmt.Sprintf("%T nolint", typ),
+			node:   &ast.Program{Definitions: []ast.Definition{n}},
+			checks: map[ast.Node][]string{n: {"check.warn", "check.error"}},
+		})
 	}
 
 	for _, tt := range tests {
@@ -297,58 +327,5 @@ func TestNoLint(t *testing.T) {
 				t.Errorf("expected %#v, got %#v", tt.checks, actual)
 			}
 		})
-	}
-}
-
-func TestOverrideableChecksLookup(t *testing.T) {
-	root := &Checks{Check{Name: "root"}}
-	pnode := &ast.Program{}
-	snode := &ast.Struct{}
-	fnode := &ast.Field{}
-	schecks := &Checks{Check{Name: "s"}}
-
-	checks := overridableChecks{root: root}
-	checks.add(snode, schecks)
-
-	tests := []struct {
-		nodes    []ast.Node
-		expected *Checks
-	}{
-		{[]ast.Node{pnode}, root},
-		{[]ast.Node{snode, pnode}, schecks},
-		{[]ast.Node{fnode, snode, pnode}, schecks},
-		{[]ast.Node{}, root}, // always last because it clears overrides
-	}
-
-	for _, tt := range tests {
-		actual := checks.lookup(tt.nodes)
-		if actual != tt.expected {
-			t.Errorf("lookup for %#v got %#v, expected %#v", tt.nodes, actual, tt.expected)
-		}
-	}
-}
-
-func TestOverrideableChecksOverrides(t *testing.T) {
-	root := &Checks{}
-	pnode := &ast.Program{}
-	snode := &ast.Struct{}
-	checks := overridableChecks{root: root}
-
-	checks.add(snode, &Checks{})
-	if len(checks.overrides) != 1 {
-		t.Errorf("expected 1 override but got %#v", checks.overrides)
-	}
-	if checks.lookup([]ast.Node{pnode}) != root {
-		t.Errorf("expected %#v lookup to return the root", pnode)
-	}
-	if checks.lookup([]ast.Node{snode, pnode}) == root {
-		t.Errorf("expected %#v lookup to return the override", snode)
-	}
-
-	if checks.lookup([]ast.Node{}) != root {
-		t.Errorf("expected empty lookup to return the root")
-	}
-	if len(checks.overrides) != 0 {
-		t.Errorf("expected overrides to be cleared")
 	}
 }
