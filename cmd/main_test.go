@@ -17,6 +17,7 @@ package main
 import (
 	"errors"
 	"fmt"
+	"os"
 	"path/filepath"
 	"testing"
 
@@ -24,6 +25,51 @@ import (
 	"github.com/pinterest/thriftcheck"
 	"rsc.io/getopt"
 )
+
+func TestLoadConfigPath(t *testing.T) {
+	dir := t.TempDir()
+	if err := os.Mkdir(filepath.Join(dir, "sub"), 0o700); err != nil {
+		t.Fatal(err)
+	}
+	path := filepath.Join(dir, "sub", "config.toml")
+	if err := os.WriteFile(path, []byte(`includes = ["shared"]`), 0o600); err != nil {
+		t.Fatal(err)
+	}
+	t.Chdir(dir)
+
+	original := configFile
+	t.Cleanup(func() { configFile = original })
+
+	for _, p := range []string{path, filepath.Join("sub", "config.toml")} {
+		configFile = ConfigFile{path: p, given: true}
+		var cfg Config
+		if err := loadConfig(&cfg); err != nil {
+			t.Fatalf("%s: unexpected error: %v", p, err)
+		}
+		if got := fmt.Sprint(cfg.Includes); got != "[shared]" {
+			t.Errorf("%s: unexpected includes: %s", p, got)
+		}
+	}
+}
+
+func TestLoadConfigUnreadablePath(t *testing.T) {
+	dir := t.TempDir()
+	file := filepath.Join(dir, "file")
+	if err := os.WriteFile(file, nil, 0o600); err != nil {
+		t.Fatal(err)
+	}
+
+	original := configFile
+	t.Cleanup(func() { configFile = original })
+
+	for _, p := range []string{dir, filepath.Join(file, "config.toml")} {
+		configFile = ConfigFile{path: p, given: true}
+		var cfg Config
+		if err := loadConfig(&cfg); err == nil || errors.Is(err, fig.ErrFileNotFound) {
+			t.Errorf("%s: unexpected error: %v", p, err)
+		}
+	}
+}
 
 func TestLoadConfigMissingFile(t *testing.T) {
 	t.Chdir(t.TempDir())
