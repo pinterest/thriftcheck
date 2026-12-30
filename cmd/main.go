@@ -227,7 +227,14 @@ func expandPaths(paths []string) ([]string, error) {
 			continue
 		}
 
-		err = filepath.WalkDir(path, func(path string, d os.DirEntry, err error) error {
+		// The trailing separator makes WalkDir follow a symlinked directory. A
+		// bare volume like "C:" is left alone: "C:\" is a different directory.
+		root := path
+		if filepath.VolumeName(path) != path {
+			root += string(filepath.Separator)
+		}
+
+		err = filepath.WalkDir(root, func(path string, d os.DirEntry, err error) error {
 			if err != nil {
 				return err
 			}

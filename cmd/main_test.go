@@ -19,6 +19,7 @@ import (
 	"fmt"
 	"os"
 	"path/filepath"
+	"slices"
 	"testing"
 
 	"github.com/kkyr/fig"
@@ -102,6 +103,30 @@ func TestLoadConfigMissingFile(t *testing.T) {
 		}
 		if err := loadConfig(&cfg); !errors.Is(err, fig.ErrFileNotFound) {
 			t.Errorf("%v: expected ErrFileNotFound, got: %v", args, err)
+		}
+	}
+}
+
+func TestExpandPathsSymlinkedDir(t *testing.T) {
+	t.Chdir(t.TempDir())
+	if err := os.Mkdir("real", 0o700); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.WriteFile(filepath.Join("real", "a.thrift"), nil, 0o600); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.Symlink("real", "link"); err != nil {
+		t.Skipf("symlinks are not supported: %v", err)
+	}
+
+	for _, dir := range []string{"link", "link/", "real"} {
+		got, err := expandPaths([]string{dir})
+		if err != nil {
+			t.Fatal(err)
+		}
+		want := []string{filepath.Join(dir, "a.thrift")}
+		if !slices.Equal(got, want) {
+			t.Errorf("%s: expected %v, got %v", dir, want, got)
 		}
 	}
 }
