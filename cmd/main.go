@@ -41,8 +41,10 @@ Options:
 package main
 
 import (
+	"errors"
 	"flag"
 	"fmt"
+	"io/fs"
 	"log"
 	"os"
 	"path/filepath"
@@ -164,13 +166,31 @@ func init() {
 }
 
 func loadConfig(cfg *Config) error {
-	options := []fig.Option{fig.UseStrict(), fig.File(configFile.path)}
+	// fig panics on stat errors other than "not exist" and treats directories
+	// as missing, so both are reported here.
+	switch info, err := os.Stat(configFile.path); {
+	case err != nil && !errors.Is(err, fs.ErrNotExist):
+		return err
+	case err == nil && info.IsDir():
+		return fmt.Errorf("%s: is a directory", configFile.path)
+	}
+
+	// fig searches for a file name within directories, so the path is split.
+	options := []fig.Option{
+		fig.UseStrict(),
+		fig.File(filepath.Base(configFile.path)),
+		fig.Dirs(filepath.Dir(configFile.path)),
+	}
 	if !configFile.given {
 		// The default configuration file is optional, but default values still
 		// need to be applied when it doesn't exist.
 		options = append(options, fig.AllowNoFile())
 	}
-	return fig.Load(cfg, options...)
+	err := fig.Load(cfg, options...)
+	if errors.Is(err, fig.ErrFileNotFound) {
+		return fmt.Errorf("%s: %w", configFile.path, fig.ErrFileNotFound)
+	}
+	return err
 }
 
 // checkNames returns an error if a name doesn't match any of the checks.
