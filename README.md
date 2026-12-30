@@ -38,10 +38,10 @@ You can pass a list of filenames or directory paths. Directories will be
 expanded recursively to include all nested `.thrift` files.
 
 You also can lint from standard input by passing `-` as the sole filename.
-Use `--stdin-name` to customize the filename used in output messages.
+Use `--stdin-filename` to customize the filename used in output messages.
 
 ```sh
-$ thriftlint --stdin-name filename.thrift - < filename.thrift
+$ thriftcheck --stdin-filename filename.thrift - < filename.thrift
 ```
 
 Include paths specified via `-I` or in the configuration file are normalized
@@ -52,15 +52,15 @@ using lexical path cleaning, which removes trailing slashes, resolves `.` and
 Messages are reported to standard output using a familiar parseable format:
 
 ```
-file.thrift:1:1: error: "py" namespace must match "^idl\\." (namespace.pattern)
-file.thrift:3:1: error: unable to find include path for "bar.thrift" (include.path)
+file.thrift:1:1: error: "py" namespace must match "^idl\\." (namespace.patterns)
+file.thrift:3:1: error: unable to find include file "bar.thrift" (include.path)
 ```
 
 If you only want errors (and not warnings) to be reported, you can use the
 `--errors-only` command line option.
 
 `thriftcheck`'s exit code indicates whether it reported any warnings (**1**)
-or errors (**2**). Otherwise, exit code **0** is returned.
+or errors (**2**), and **3** if it reported both. Otherwise, exit code **0** is returned.
 
 ## Configuration
 
@@ -76,11 +76,11 @@ can use as a starting point.
 
 ## Checks
 
-The full list of available checks can printed using the `--list` command line
+The full list of available checks can be printed using the `--list` command line
 option. By default, all checks are enabled.
 
-You can enable or disable checks using the configuration file's top-level
-`enabled` and `disabled` lists. The list of `disabled` checks is subtracted
+You can enable or disable checks using the `enabled` and `disabled` lists in
+the configuration file's `[checks]` table. The list of `disabled` checks is subtracted
 from the full list first, and then the resulting list is filtered by the list
 of `enabled` checks. Either list can be empty (the default).
 
@@ -95,7 +95,7 @@ This check warns or errors if an enumeration's element size grows beyond a
 limit.
 
 ```toml
-[enum.size]
+[checks.enum.size]
 warning = 500
 error = 1000
 ```
@@ -197,7 +197,7 @@ disallowedTypes = [
 
 ### `names.reserved`
 
-This checks allows you to extend the [default list of reserved keywords][] with
+This check allows you to extend the [default list of reserved keywords][] with
 additional disallowed names.
 
 ```toml
@@ -212,10 +212,10 @@ reserved = [
 ### `namespace.patterns`
 
 This check ensures that a namespace's name matches a regular expression
-pattern. The pattern can be configured one a per-language basis.
+pattern. The pattern can be configured on a per-language basis.
 
 ```toml
-[[namespace.patterns]]
+[[checks.namespace.patterns]]
 py = "^idl\\."
 ```
 
@@ -252,7 +252,7 @@ contexts, with the [`types`](#types) check acting globally. All of these checks
 use the same matching and configuration pattern.
 
 If the type is in the `disallowedTypes` list, this check will report an error
-stop. Otherwise, if the `allowedTypes` list is not empty, the check will report
+and stop. Otherwise, if the `allowedTypes` list is not empty, the check will report
 an error if the type is not part of the `allowedTypes` list.
 
 The supported type names are:
@@ -267,14 +267,14 @@ Types are matched semantically, including resolving type definitions, so
 ## Custom Checks
 
 You can also implement your own checks using the `thriftcheck` package's public
-interfaces. Checks are functions which receive a `*thriftheck.C` followed by a
+interfaces. Checks are functions which receive a `*thriftcheck.C` followed by a
 variable number of [`ast.Node`][ast-node]-compliant argument types.
 
 ```go
 check := thriftcheck.NewCheck("enum.name", func(c *thriftcheck.C, e *ast.Enum, ei *ast.EnumItem) {
 	for _, r := range ei.Name {
 		if !unicode.IsUpper(r) && unicode.IsLetter(r) {
-			c.Errorf(f, "item name %q (in %q) can only contain uppercase letters", ei.Name, e.Name)
+			c.Errorf(ei, "item name %q (in %q) can only contain uppercase letters", ei.Name, e.Name)
 			return
 		}
 	}
@@ -337,7 +337,7 @@ following to your `.pre-commit-config.yaml` configuration file:
 
 ```yaml
 - repo: https://github.com/pinterest/thriftcheck
-  rev: 1.0.0 # git revision or tag
+  rev: v1.4.0 # git revision or tag
   hooks:
     - id: thriftcheck
       name: thriftcheck
