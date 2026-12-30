@@ -47,6 +47,7 @@ import (
 	"os"
 	"path/filepath"
 	"regexp"
+	"slices"
 	"strings"
 
 	"github.com/kkyr/fig"
@@ -172,6 +173,16 @@ func loadConfig(cfg *Config) error {
 	return fig.Load(cfg, options...)
 }
 
+// checkNames returns an error if a name doesn't match any of the checks.
+func checkNames(checks thriftcheck.Checks, names []string) error {
+	for _, name := range names {
+		if len(checks.With([]string{name})) == 0 {
+			return fmt.Errorf("unknown check: %q", name)
+		}
+	}
+	return nil
+}
+
 func lint(l *thriftcheck.Linter, paths []string) (thriftcheck.Messages, error) {
 	if len(paths) == 1 && paths[0] == "-" {
 		return l.Lint(os.Stdin, *stdinFilename)
@@ -259,6 +270,11 @@ func main() {
 		checks.CheckNamespacePattern(cfg.Checks.Namespace.Patterns),
 		checks.CheckSetValueType(cfg.Checks.Set.AllowedTypes, cfg.Checks.Set.DisallowedTypes),
 		checks.CheckTypes(cfg.Checks.Types.AllowedTypes, cfg.Checks.Types.DisallowedTypes),
+	}
+
+	if err := checkNames(allChecks, slices.Concat(cfg.Checks.Enabled, cfg.Checks.Disabled)); err != nil {
+		fmt.Fprintln(flag.CommandLine.Output(), err)
+		os.Exit(1 << uint(thriftcheck.Error))
 	}
 
 	checks := allChecks
