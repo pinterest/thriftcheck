@@ -68,6 +68,27 @@ func (p *FileParser) Parse(r io.Reader, filename string) (*ast.Program, *idl.Inf
 		return nil, nil, err
 	}
 
+	prog, info, err := Parse(r)
+
+	p.mu.Lock()
+	delete(p.paths, p.cache[filename].prog)
+	delete(p.cache, filename)
+	if err == nil {
+		p.cache[filename] = parsedFile{prog: prog, info: info}
+		p.paths[prog] = filename
+	}
+	p.mu.Unlock()
+
+	return prog, info, err
+}
+
+// parseFile is like Parse but always returns a cached result when available.
+func (p *FileParser) parseFile(r io.Reader, filename string) (*ast.Program, *idl.Info, error) {
+	filename, err := filepath.Abs(filename)
+	if err != nil {
+		return nil, nil, err
+	}
+
 	p.mu.RLock()
 	cached, ok := p.cache[filename]
 	p.mu.RUnlock()
@@ -75,16 +96,7 @@ func (p *FileParser) Parse(r io.Reader, filename string) (*ast.Program, *idl.Inf
 	if ok {
 		return cached.prog, cached.info, nil
 	}
-
-	prog, info, err := Parse(r)
-	if err == nil {
-		p.mu.Lock()
-		p.cache[filename] = parsedFile{prog: prog, info: info}
-		p.paths[prog] = filename
-		p.mu.Unlock()
-	}
-
-	return prog, info, err
+	return p.Parse(r, filename)
 }
 
 // ParseFile parses a Thrift file from its filename.
@@ -92,7 +104,7 @@ func (p *FileParser) ParseFile(filename string) (*ast.Program, *idl.Info, error)
 	if filepath.IsAbs(filename) {
 		if f, err := os.Open(filename); err == nil {
 			defer f.Close()
-			return p.Parse(f, filename)
+			return p.parseFile(f, filename)
 		}
 		return nil, nil, fmt.Errorf("%s not found", filename)
 	}
@@ -101,7 +113,7 @@ func (p *FileParser) ParseFile(filename string) (*ast.Program, *idl.Info, error)
 	for _, dir := range dirs {
 		if f, err := os.Open(filepath.Join(dir, filename)); err == nil {
 			defer f.Close()
-			return p.Parse(f, f.Name())
+			return p.parseFile(f, f.Name())
 		}
 	}
 

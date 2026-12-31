@@ -69,19 +69,19 @@ func TestFileParserParseFileAbsoluteNotFound(t *testing.T) {
 func TestFileParserCacheHit(t *testing.T) {
 	parser := NewFileParser(nil)
 
-	absPath, err := filepath.Abs("test.thrift")
-	if err != nil {
-		t.Fatalf("failed to get absolute path: %v", err)
+	path := filepath.Join(t.TempDir(), "test.thrift")
+	if err := os.WriteFile(path, []byte(testStructContent), 0o600); err != nil {
+		t.Fatal(err)
 	}
 
-	prog1, info1, err := parser.Parse(strings.NewReader(testStructContent), absPath)
+	prog1, info1, err := parser.Parse(strings.NewReader(testStructContent), path)
 	if err != nil {
-		t.Fatalf("first parse failed: %v", err)
+		t.Fatalf("parse failed: %v", err)
 	}
 
-	prog2, info2, err := parser.Parse(strings.NewReader(testStructContent), absPath)
+	prog2, info2, err := parser.ParseFile(path)
 	if err != nil {
-		t.Fatalf("second parse failed: %v", err)
+		t.Fatalf("parse file failed: %v", err)
 	}
 
 	if prog1 != prog2 {
@@ -126,13 +126,18 @@ func TestFileParserErrorNotCached(t *testing.T) {
 	invalidContent := `struct Invalid {` // Missing closing brace
 	absPath, _ := filepath.Abs("invalid.thrift")
 
+	// A failed parse also drops an earlier result.
+	if _, _, err := parser.Parse(strings.NewReader(testStructContent), absPath); err != nil {
+		t.Fatal(err)
+	}
+
 	_, _, err1 := parser.Parse(strings.NewReader(invalidContent), absPath)
 	if err1 == nil {
 		t.Fatal("expected parse error for invalid content")
 	}
 
-	if len(parser.cache) != 0 {
-		t.Errorf("expected empty cache after error, got %d entries", len(parser.cache))
+	if len(parser.cache) != 0 || len(parser.paths) != 0 {
+		t.Errorf("expected empty cache after error, got %d and %d entries", len(parser.cache), len(parser.paths))
 	}
 
 	_, _, err2 := parser.Parse(strings.NewReader(invalidContent), absPath)
@@ -156,18 +161,14 @@ func TestFileParserAbsolutePathNormalization(t *testing.T) {
 	relPath := "test.thrift"
 	absPath := filepath.Join(cwd, relPath)
 
-	prog1, _, err := parser.Parse(strings.NewReader(testStructContent), relPath)
+	_, _, err = parser.Parse(strings.NewReader(testStructContent), relPath)
 	if err != nil {
 		t.Fatalf("parse with relative path failed: %v", err)
 	}
 
-	prog2, _, err := parser.Parse(strings.NewReader(testStructContent), absPath)
+	_, _, err = parser.Parse(strings.NewReader(testStructContent), absPath)
 	if err != nil {
 		t.Fatalf("parse with absolute path failed: %v", err)
-	}
-
-	if prog1 != prog2 {
-		t.Error("expected same cached program for relative and absolute paths")
 	}
 
 	if len(parser.cache) != 1 {

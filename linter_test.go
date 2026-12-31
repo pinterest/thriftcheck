@@ -173,6 +173,44 @@ func TestUnparsableInclude(t *testing.T) {
 	}
 }
 
+func TestLintSameFilename(t *testing.T) {
+	t.Chdir(t.TempDir())
+	if err := os.WriteFile("inc.thrift", []byte(`const i32 A = 1`), 0o600); err != nil {
+		t.Fatal(err)
+	}
+
+	linter := NewLinter(Checks{
+		NewCheck("ref", func(c *C, ref ast.ConstantReference) {
+			if c.ResolveConstant(ref) == nil {
+				c.Errorf(ref, "%s", ref.Name)
+			}
+		}),
+	})
+
+	for _, tt := range []struct {
+		src  string
+		want int
+	}{
+		{"include \"inc.thrift\"\nconst i32 B = inc.A", 0},
+		{"include \"inc.thrift\"\nconst i32 B = inc.MISSING", 1},
+		{`struct Broken {`, 1},
+		{"include \"inc.thrift\"\nconst i32 B = inc.A", 0},
+	} {
+		msgs, err := linter.Lint(strings.NewReader(tt.src), "main.thrift")
+		if err != nil {
+			t.Fatal(err)
+		}
+		if len(msgs) != tt.want {
+			t.Errorf("%q: expected %d messages, got %v", tt.src, tt.want, msgs)
+		}
+	}
+
+	// Replaced content isn't retained.
+	if n := len(linter.parser.paths); n != 2 {
+		t.Errorf("expected 2 saved programs, got %d", n)
+	}
+}
+
 func TestParseError(t *testing.T) {
 	tests := []struct {
 		s    string
