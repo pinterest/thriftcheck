@@ -126,6 +126,21 @@ func (l *Linter) lint(program *ast.Program, filename string, parseInfo *idl.Info
 		parser:    l.parser,
 		parseInfo: parseInfo,
 	}
+
+	for _, header := range program.Headers {
+		include, ok := header.(*ast.Include)
+		if !ok {
+			continue
+		}
+		_, err := l.parser.parseInclude(include.Path, program)
+		var parseError *idl.ParseError
+		if errors.As(err, &parseError) {
+			first := parseError.Errors[0]
+			ctx.Check = "parse"
+			ctx.Errorf(include, "unable to parse %q: line %d: %s", include.Path, first.Pos.Line, first.Err)
+		}
+	}
+
 	// visit returns a visitor that runs the given checks on each node.
 	var visit func(checks Checks) VisitorFunc
 	visit = func(checks Checks) VisitorFunc {

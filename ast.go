@@ -78,7 +78,7 @@ func resolve(name string, program *ast.Program, parser *FileParser) (ast.Node, *
 		}
 
 		var err error
-		program, _, err = parser.parseInclude(ipath, program)
+		program, err = parser.parseInclude(ipath, program)
 		if err != nil {
 			return nil, nil, err
 		}
