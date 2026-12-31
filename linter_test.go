@@ -137,6 +137,42 @@ func TestResolvesIncludes(t *testing.T) {
 	}
 }
 
+func TestUnparsableInclude(t *testing.T) {
+	t.Chdir(t.TempDir())
+	files := map[string]string{
+		"bad.thrift":  `struct Broken {`,
+		"good.thrift": `struct Fine {}`,
+		"x.thrift": `
+			include "good.thrift"
+			include "missing.thrift"
+			include "bad.thrift"
+			typedef bad.Broken T
+			typedef bad.Broken U
+		`,
+		"y.thrift": `include "bad.thrift"`,
+	}
+	for path, content := range files {
+		if err := os.WriteFile(path, []byte(content), 0o600); err != nil {
+			t.Fatal(err)
+		}
+	}
+
+	msgs, err := NewLinter(Checks{}).LintFiles([]string{"x.thrift", "y.thrift"})
+	if err != nil {
+		t.Fatalf("unexpected error: %v", err)
+	}
+
+	got := make([]string, len(msgs))
+	for i, m := range msgs {
+		got[i] = m.String()
+	}
+	cause := `error: unable to parse "bad.thrift": line 1: syntax error: unexpected $end (parse)`
+	want := []string{"x.thrift:4:4: " + cause, "y.thrift:1:1: " + cause}
+	if !reflect.DeepEqual(got, want) {
+		t.Errorf("expected %q, got %q", want, got)
+	}
+}
+
 func TestParseError(t *testing.T) {
 	tests := []struct {
 		s    string

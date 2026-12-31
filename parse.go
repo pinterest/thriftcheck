@@ -111,25 +111,27 @@ func (p *FileParser) ParseFile(filename string) (*ast.Program, *idl.Info, error)
 // parseInclude parses a file that is included by the given program. The
 // directory of the including file is searched first, then the parser's search
 // directories.
-func (p *FileParser) parseInclude(filename string, program *ast.Program) (*ast.Program, *idl.Info, error) {
+func (p *FileParser) parseInclude(filename string, program *ast.Program) (*ast.Program, error) {
 	p.mu.RLock()
 	parent, ok := p.paths[program]
 	p.mu.RUnlock()
 
 	if !ok || filepath.IsAbs(filename) {
-		return p.ParseFile(filename)
+		prog, _, err := p.ParseFile(filename)
+		return prog, err
 	}
 
 	dirs := append([]string{filepath.Dir(parent)}, p.dirs...)
 	for _, dir := range dirs {
 		path, err := filepath.Abs(filepath.Join(dir, filename))
 		if err != nil {
-			return nil, nil, err
+			return nil, err
 		}
 		if info, err := os.Stat(path); err == nil && !info.IsDir() {
-			return p.ParseFile(path)
+			prog, _, err := p.ParseFile(path)
+			return prog, err
 		}
 	}
 
-	return nil, nil, fmt.Errorf("%s not found in %s", filename, dirs)
+	return nil, fmt.Errorf("%s not found in %s", filename, dirs)
 }
