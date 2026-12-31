@@ -245,6 +245,11 @@ disallowedTypes = [
 ]
 ```
 
+`disallowedTypes` rejects definitions as well as uses, so e.g. `"union"` also
+forbids declaring a union. `allowedTypes` applies only where a type is used,
+including inside collections: a `list<string>` field needs both `"list"` and
+`"string"`.
+
 ## Type Checks
 
 Some checks are used to restrict the set of types that are allowed in various
