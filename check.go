@@ -230,14 +230,11 @@ func (c *C) ResolveType(ref ast.TypeReference) ast.Node {
 //
 // If the type appears in disallowedTypes, it is not allowed.
 // If allowedTypes is not empty, then the type must appear in it.
-func (c *C) IsTypeAllowed(n ast.Node, allowedTypes, disallowedTypes []ThriftType) (bool, string) {
-	var name = "<node>"
-	if t, ok := n.(ast.Type); ok {
-		name = t.String()
-	}
+func (c *C) IsTypeAllowed(t ast.Type, allowedTypes, disallowedTypes []ThriftType) (bool, string) {
+	name := t.String()
 
 	for _, matcher := range disallowedTypes {
-		if matcher.Matches(c, n) {
+		if matcher.Matches(c, t) {
 			return false, matcher.String()
 		}
 	}
@@ -247,7 +244,7 @@ func (c *C) IsTypeAllowed(n ast.Node, allowedTypes, disallowedTypes []ThriftType
 	}
 
 	for _, matcher := range allowedTypes {
-		if matcher.Matches(c, n) {
+		if matcher.Matches(c, t) {
 			return true, matcher.String()
 		}
 	}

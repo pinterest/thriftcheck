@@ -19,11 +19,22 @@ import (
 	"go.uber.org/thriftrw/ast"
 )
 
-// CheckTypesDisallowed reports an error if a disallowed type is used.
+// CheckTypes reports an error if a type is not allowed.
 func CheckTypes(allowedTypes, disallowedTypes []thriftcheck.ThriftType) thriftcheck.Check {
 	return thriftcheck.NewCheck("types", func(c *thriftcheck.C, n ast.Node) {
-		if ok, name := c.IsTypeAllowed(n, allowedTypes, disallowedTypes); !ok {
-			c.Errorf(n, "type %q is not allowed", name)
+		if t, ok := n.(ast.Type); ok {
+			if ok, name := c.IsTypeAllowed(t, allowedTypes, disallowedTypes); !ok {
+				c.Errorf(n, "type %q is not allowed", name)
+			}
+			return
+		}
+
+		// Definitions aren't types, but they can still be disallowed.
+		for _, matcher := range disallowedTypes {
+			if matcher.Matches(c, n) {
+				c.Errorf(n, "type %q is not allowed", matcher)
+				return
+			}
 		}
 	})
 }

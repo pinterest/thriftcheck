@@ -22,6 +22,36 @@ import (
 	"go.uber.org/thriftrw/ast"
 )
 
+func TestCheckTypesAllowed(t *testing.T) {
+	tests := []Test{
+		{
+			node: ast.BaseType{ID: ast.StringTypeID},
+			want: []string{},
+		},
+		{
+			node: ast.BaseType{ID: ast.I32TypeID},
+			want: []string{
+				`t.thrift:0:1: error: type "i32" is not allowed (types)`,
+			},
+		},
+		{
+			node: &ast.Program{},
+			want: []string{},
+		},
+		{
+			node: &ast.Struct{Type: ast.StructType},
+			want: []string{},
+		},
+		{
+			node: &ast.Field{},
+			want: []string{},
+		},
+	}
+
+	check := checks.CheckTypes([]thriftcheck.ThriftType{ParseType(t, "string")}, nil)
+	RunTests(t, &check, tests)
+}
+
 func TestCheckTypesDisallowed(t *testing.T) {
 	unionType := ParseType(t, "union")
 	mapType := ParseType(t, "map")
